@@ -1,0 +1,236 @@
+// FORMA — data model.
+// SQLite for local development. For production, change provider to "postgresql".
+// Enum-like fields are plain strings (validated in app code) so the schema works on both.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String         @id @default(cuid())
+  email        String         @unique
+  name         String
+  passwordHash String
+  role         String         @default("CUSTOMER") // CUSTOMER | ADMIN
+  createdAt    DateTime       @default(now())
+  addresses    Address[]
+  orders       Order[]
+  wishlist     WishlistItem[]
+  cartItems    CartItem[]
+  reviews      Review[]
+}
+
+model Address {
+  id         String  @id @default(cuid())
+  userId     String
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label      String  @default("Home")
+  fullName   String
+  line1      String
+  line2      String?
+  city       String
+  state      String
+  postalCode String
+  country    String
+  phone      String
+  isDefault  Boolean @default(false)
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  name        String
+  description String
+  image       String
+  position    Int       @default(0)
+  products    Product[]
+}
+
+model Focus {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  name        String
+  description String
+  image       String
+  position    Int       @default(0)
+  products    Product[]
+}
+
+model Product {
+  id             String         @id @default(cuid())
+  slug           String         @unique
+  modelCode      String         @unique
+  brand          String         @default("Toorx")
+  name           String
+  tagline        String
+  description    String
+  highlights     String         @default("[]") // JSON string[]
+  specs          String         @default("[]") // JSON [label, value][]
+  dimensions     String
+  materials      String
+  useType        String         @default("BOTH") // HOME | STUDIO | BOTH
+  price          Int // minor units (cents)
+  compareAtPrice Int?
+  stock          Int            @default(0)
+  featured       Boolean        @default(false)
+  isNew          Boolean        @default(false)
+  popularity     Int            @default(0)
+  active         Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  categoryId     String
+  category       Category       @relation(fields: [categoryId], references: [id])
+  focuses        Focus[]
+  images         ProductImage[]
+  reviews        Review[]
+  orderItems     OrderItem[]
+  wishlist       WishlistItem[]
+  cartItems      CartItem[]
+  enquiries      Enquiry[]
+
+  @@index([categoryId])
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  alt       String
+  position  Int     @default(0)
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  author    String
+  location  String?
+  rating    Int
+  title     String
+  body      String
+  createdAt DateTime @default(now())
+}
+
+model WishlistItem {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+}
+
+model CartItem {
+  id        String  @id @default(cuid())
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity  Int
+
+  @@unique([userId, productId])
+}
+
+model Order {
+  id              String       @id @default(cuid())
+  number          String       @unique
+  userId          String?
+  user            User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  email           String
+  // PENDING | PAID | PROCESSING | SHIPPED | OUT_FOR_DELIVERY | DELIVERED | CANCELLED
+  status          String       @default("PENDING")
+  currency        String
+  subtotal        Int
+  shipping        Int
+  tax             Int
+  total           Int
+  deliveryMethod  String // STANDARD | WHITE_GLOVE
+  shipName        String
+  shipLine1       String
+  shipLine2       String?
+  shipCity        String
+  shipState       String
+  shipPostalCode  String
+  shipCountry     String
+  shipPhone       String
+  notes           String?
+  paymentProvider String
+  paymentRef      String?
+  paidAt          DateTime?
+  trackingCarrier String?
+  trackingNumber  String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  items           OrderItem[]
+  events          OrderEvent[]
+
+  @@index([userId])
+  @@index([email])
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  name      String
+  modelCode String
+  image     String
+  unitPrice Int
+  quantity  Int
+}
+
+model OrderEvent {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    String
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
+}
+
+model ConsultationRequest {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  phone     String?
+  spaceType String // HOME | STUDIO | HOTEL | OTHER
+  roomSize  String?
+  focus     String?
+  budget    String?
+  message   String
+  status    String   @default("NEW") // NEW | CONTACTED | CLOSED
+  createdAt DateTime @default(now())
+}
+
+// A customer's enquiry about a specific product (enquiry mode: no online prices/checkout).
+model Enquiry {
+  id          String   @id @default(cuid())
+  productId   String?
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName String // snapshot, survives product deletion
+  modelCode   String
+  name        String
+  email       String
+  phone       String
+  city        String?
+  quantity    Int      @default(1)
+  message     String?
+  status      String   @default("NEW") // NEW | CONTACTED | QUOTED | CLOSED
+  createdAt   DateTime @default(now())
+
+  @@index([status, createdAt])
+}

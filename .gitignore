@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+!.env.example
+/prisma/*.db
+/prisma/*.db-journal
+# Seeded demo data shipped with the UI-only Vercel deploy (src/lib/db.ts)
+!/prisma/demo.db
+/.playwright-mcp
